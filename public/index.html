@@ -1,0 +1,152 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#10254e">
+    <title>Railway Route JSON — RailRadar</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@500;600;700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="/styles.css">
+    <script src="/app.js" defer></script>
+  </head>
+  <body>
+    <div class="background-shade" aria-hidden="true"></div>
+    <div class="page-shell">
+      <header class="topbar">
+        <a class="brand" href="/" aria-label="Railway Route JSON home">
+          <span class="brand-emblem" aria-hidden="true">
+            <svg viewBox="0 0 48 48" fill="none">
+              <circle cx="24" cy="24" r="21" stroke="currentColor" stroke-width="1.7"/>
+              <circle cx="24" cy="24" r="16.5" stroke="currentColor" stroke-width="1"/>
+              <path d="M17 15h14a3 3 0 0 1 3 3v12a4 4 0 0 1-4 4H18a4 4 0 0 1-4-4V18a3 3 0 0 1 3-3Z" stroke="currentColor" stroke-width="1.8"/>
+              <path d="M18 20h12m-10 6h2m6 0h2m-9 10-3 3m15-3 3 3" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
+            </svg>
+          </span>
+          <span class="brand-copy"><strong>भारतीय रेल</strong><span>INDIAN RAILWAYS</span></span>
+        </a>
+        <nav class="main-nav" aria-label="Main navigation">
+          <a class="active" href="#home"><span aria-hidden="true">⌂</span> Home</a>
+          <a href="#generator">About</a>
+          <a href="#generator">Services</a>
+          <a href="#generator">Contact</a>
+        </nav>
+        <div class="trust-badge"><span aria-hidden="true">▣</span> Safe <i></i> Reliable <i></i> On Time</div>
+      </header>
+
+      <main id="home">
+        <section class="hero" aria-label="Railway route JSON generator">
+          <div class="hero-copy">
+            <p class="eyebrow"><span></span> INDIAN RAILWAYS · ROUTE DATA</p>
+            <h1>Railway Route<br><em>JSON</em></h1>
+            <p class="hero-lead"><strong>Find. Plan. Travel.</strong><br>with Indian Railways</p>
+            <span class="hero-rule" aria-hidden="true"></span>
+            <p class="hero-detail">Create a route file with station details and regional language support.</p>
+          </div>
+
+          <section id="generator" class="generator-card" aria-labelledby="form-title">
+            <div class="train-medallion" aria-hidden="true">
+              <svg viewBox="0 0 48 48" fill="none">
+                <path d="M15 8h18a5 5 0 0 1 5 5v18a7 7 0 0 1-7 7H17a7 7 0 0 1-7-7V13a5 5 0 0 1 5-5Z" stroke="currentColor" stroke-width="2.6"/>
+                <path d="M14 16h20m-18 9h4m8 0h4M16 39l-4 4m20-4 4 4m-21-9h18" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/>
+              </svg>
+            </div>
+            <div class="card-heading">
+              <p class="card-kicker">ROUTE BUILDER</p>
+              <h2 id="form-title">Generate your route</h2>
+              <p>Choose a train and your regional languages</p>
+            </div>
+
+            <form id="route-form" novalidate>
+              <div class="form-grid">
+                <div class="field-group train-field">
+                  <label for="train-input">TRAIN NUMBER</label>
+                  <div class="field-control">
+                    <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M7 3h10a3 3 0 0 1 3 3v10a4 4 0 0 1-4 4H8a4 4 0 0 1-4-4V6a3 3 0 0 1 3-3Z" stroke="currentColor" stroke-width="1.7"/><path d="M7 8h10m-9 5h2m4 0h2M8 21l-2 2m10-2 2 2" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>
+                    <input id="train-input" name="trainNumber" type="text" inputmode="numeric" maxlength="20" placeholder="e.g. 12919" autocomplete="off" required>
+                  </div>
+                </div>
+                <div class="field-group">
+                  <label for="rl1-select">REGIONAL LANGUAGE 1 <span>RL1</span></label>
+                  <div class="field-control select-control">
+                    <span class="language-glyph" aria-hidden="true">अ</span>
+                    <select id="rl1-select" name="rl1">
+                      <option value="en">English · English</option>
+                      <option value="as">Assamese · অসমীয়া</option>
+                      <option value="bn">Bengali · বাংলা</option>
+                      <option value="brx">Bodo · बोडो</option>
+                      <option value="doi">Dogri · डोगरी</option>
+                      <option value="gu">Gujarati · ગુજરાતી</option>
+                      <option value="hi">Hindi · हिन्दी</option>
+                      <option value="kn" selected>Kannada · ಕನ್ನಡ</option>
+                      <option value="ks">Kashmiri · कॉशुर</option>
+                      <option value="kok">Konkani · कोंकणी</option>
+                      <option value="mai">Maithili · मैथिली</option>
+                      <option value="ml">Malayalam · മലയാളം</option>
+                      <option value="mni">Manipuri · মৈতৈলোন্</option>
+                      <option value="mr">Marathi · मराठी</option>
+                      <option value="ne">Nepali · नेपाली</option>
+                      <option value="or">Odia · ଓଡ଼ିଆ</option>
+                      <option value="pa">Punjabi · ਪੰਜਾਬੀ</option>
+                      <option value="sa">Sanskrit · संस्कृतम्</option>
+                      <option value="sat">Santali · ᱥᱟᱱᱛᱟᱲᱤ</option>
+                      <option value="sd">Sindhi · سنڌي</option>
+                      <option value="ta">Tamil · தமிழ்</option>
+                      <option value="te">Telugu · తెలుగు</option>
+                      <option value="ur">Urdu · اردو</option>
+                    </select>
+                    <svg class="select-chevron" viewBox="0 0 20 20" fill="none" aria-hidden="true"><path d="m5 7.5 5 5 5-5" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                  </div>
+                </div>
+                <div class="field-group">
+                  <label for="rl2-select">REGIONAL LANGUAGE 2 <span>RL2</span></label>
+                  <div class="field-control select-control">
+                    <span class="language-glyph" aria-hidden="true">अ</span>
+                    <select id="rl2-select" name="rl2">
+                      <option value="en">English · English</option>
+                      <option value="hi" selected>Hindi · हिन्दी</option>
+                      <option value="as">Assamese · অসমীয়া</option>
+                      <option value="bn">Bengali · বাংলা</option>
+                      <option value="brx">Bodo · बोडो</option>
+                      <option value="doi">Dogri · डोगरी</option>
+                      <option value="gu">Gujarati · ગુજરાતી</option>
+                      <option value="kn">Kannada · ಕನ್ನಡ</option>
+                      <option value="ks">Kashmiri · कॉशुर</option>
+                      <option value="kok">Konkani · कोंकणी</option>
+                      <option value="mai">Maithili · मैथिली</option>
+                      <option value="ml">Malayalam · മലയാളം</option>
+                      <option value="mni">Manipuri · মৈতৈলোন্</option>
+                      <option value="mr">Marathi · मराठी</option>
+                      <option value="ne">Nepali · नेपाली</option>
+                      <option value="or">Odia · ଓଡ଼ିଆ</option>
+                      <option value="pa">Punjabi · ਪੰਜਾਬੀ</option>
+                      <option value="sa">Sanskrit · संस्कृतम्</option>
+                      <option value="sat">Santali · ᱥᱟᱱᱛᱟᱲᱤ</option>
+                      <option value="sd">Sindhi · سنڌي</option>
+                      <option value="ta">Tamil · தமிழ்</option>
+                      <option value="te">Telugu · తెలుగు</option>
+                      <option value="ur">Urdu · اردو</option>
+                    </select>
+                    <svg class="select-chevron" viewBox="0 0 20 20" fill="none" aria-hidden="true"><path d="m5 7.5 5 5 5-5" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                  </div>
+                </div>
+              </div>
+              <button id="generate-button" class="generate-button" type="submit">
+                <span>Generate JSON</span>
+                <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 16V4m0 0L7 9m5-5 5 5M5 15v4a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-4" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+              </button>
+            </form>
+            <p id="form-status" class="form-status" role="status" aria-live="polite"></p>
+            <div class="card-rail" aria-hidden="true"><span></span><i>▤</i><span></span></div>
+          </section>
+          <div class="hero-caption"><span></span> CONNECTING INDIA, ONE ROUTE AT A TIME</div>
+        </section>
+      </main>
+      <footer>
+        <span>RAILWAY ROUTE JSON</span>
+        <span>Powered by RailRadar API <a href="https://railradar.in/docs" target="_blank" rel="noreferrer">API documentation ↗</a></span>
+      </footer>
+    </div>
+  </body>
+</html>
