@@ -1,0 +1,7 @@
+{
+  "functions": {
+    "api/trains/[number].js": {
+      "maxDuration": 30
+    }
+  }
+}
