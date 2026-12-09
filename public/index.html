@@ -42,7 +42,7 @@
             <h1>Railway Route<br><em>JSON</em></h1>
             <p class="hero-lead"><strong>Find. Plan. Travel.</strong><br>with Indian Railways</p>
             <span class="hero-rule" aria-hidden="true"></span>
-            <p class="hero-detail">Create a route file with station details and regional language support.</p>
+            <p class="hero-detail">Create a route file with station details and English or regional language support.</p>
           </div>
 
           <section id="generator" class="generator-card" aria-labelledby="form-title">
@@ -55,7 +55,7 @@
             <div class="card-heading">
               <p class="card-kicker">ROUTE BUILDER</p>
               <h2 id="form-title">Generate your route</h2>
-              <p>Choose a train and your regional languages</p>
+              <p>Choose a train and two languages for your route</p>
             </div>
 
             <form id="route-form" novalidate>
@@ -68,10 +68,11 @@
                   </div>
                 </div>
                 <div class="field-group">
-                  <label for="rl1-select">REGIONAL LANGUAGE 1 <span>RL1</span></label>
+                  <label for="rl1-select">LANGUAGE 1 <span>RL1</span></label>
                   <div class="field-control select-control">
                     <span class="language-glyph" aria-hidden="true">अ</span>
                     <select id="rl1-select" name="rl1">
+                      <option value="en">English</option>
                       <option value="as">Assamese · অসমীয়া</option>
                       <option value="bn">Bengali · বাংলা</option>
                       <option value="brx">Bodo · बोडो</option>
@@ -99,10 +100,11 @@
                   </div>
                 </div>
                 <div class="field-group">
-                  <label for="rl2-select">REGIONAL LANGUAGE 2 <span>RL2</span></label>
+                  <label for="rl2-select">LANGUAGE 2 <span>RL2</span></label>
                   <div class="field-control select-control">
                     <span class="language-glyph" aria-hidden="true">अ</span>
                     <select id="rl2-select" name="rl2">
+                      <option value="en">English</option>
                       <option value="hi" selected>Hindi · हिन्दी</option>
                       <option value="as">Assamese · অসমীয়া</option>
                       <option value="bn">Bengali · বাংলা</option>

@@ -6,6 +6,7 @@ const generateButton = document.querySelector("#generate-button");
 const formStatus = document.querySelector("#form-status");
 
 const languageNames = {
+  en: "ENGLISH",
   as: "ASSAMESE",
   bn: "BENGALI",
   brx: "BODO",
@@ -31,6 +32,7 @@ const languageNames = {
 };
 
 const welcomeMessages = {
+  en: "Welcome to Indian Railways.",
   as: "ভাৰতীয় ৰে'লৱেই সকলো যাত্ৰীক আদৰণি জনায়।",
   bn: "ভারতীয় রেল সকল যাত্রীকে স্বাগত জানায়।",
   brx: "भारतनि रेलआ गासै यात्रिखौ बरायो।",
@@ -56,6 +58,16 @@ const welcomeMessages = {
 };
 
 const regionalBoardText = {
+  en: {
+    thanks: "Thanks for travelling with Indian Railways",
+    alightFirst: "Please permit the alighting passengers to get down first",
+    alightCarefully: "Please alight carefully",
+    speed: "Train speed",
+    currentTime: "Current time",
+    nextStation: "Next station",
+    distance: "Distance",
+    eta: "Estimated arrival time",
+  },
   as: {
     thanks: "ভাৰতীয় ৰে'লৱেৰ সৈতে যাত্ৰা কৰাৰ বাবে ধন্যবাদ।",
     alightFirst: "অনুগ্ৰহ কৰি নামিবলগীয়া যাত্ৰীসকলক প্ৰথমে নামিবলৈ দিয়ক।",
@@ -279,6 +291,12 @@ const regionalBoardText = {
 };
 
 const regionalMessageTemplates = {
+  en: {
+    trainWelcome: "WELCOME TO TRAIN NO. {number} {name}",
+    route: "THIS TRAIN IS FROM {source} TO {destination}",
+    journey: "Indian Railways wishes you a happy and comfortable journey",
+    digits: ["zero", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine"],
+  },
   as: {
     trainWelcome: "ৰেল নং {number} {name}লৈ স্বাগতম।",
     route: "এই ৰেলখন {source}ৰ পৰা {destination}লৈ যাব।",
@@ -414,6 +432,7 @@ const regionalMessageTemplates = {
 };
 
 const regionalRouteFormats = {
+  en: "FROM {source} TO {destination}",
   as: "{source}ৰ পৰা {destination}লৈ",
   bn: "{source} থেকে {destination} পর্যন্ত",
   brx: "{source} निफ्राय {destination} सिम",
@@ -439,6 +458,7 @@ const regionalRouteFormats = {
 };
 
 const lastStationMessages = {
+  en: "THIS IS THE LAST STATION OF THIS ROUTE. THIS TRAIN TERMINATES HERE.",
   as: "এইখন এই পথৰ শেষ ষ্টেচন। এই ৰে'লখন ইয়াৰ পৰা আৰু আগলৈ নাযায়।",
   bn: "এটিই এই রুটের শেষ স্টেশন। এই ট্রেনটি এর পরে আর যাবে না।",
   brx: "बे रूटनि जोबथा स्टेशन। बे ट्रेन बेनि उनाव आरो थांनाय नङा।",
@@ -557,11 +577,6 @@ function applyLocalizedFields(templateStop, stop, index, data, slot, language) {
   templateStop[`ss_next_stn${languageSuffix}`] = boardText.nextStation;
   templateStop[`ss_next_dist${languageSuffix}`] = boardText.distance;
   templateStop[`ss_eta${languageSuffix}`] = boardText.eta;
-
-  if (language === "hi") {
-    if (data.train.name) templateStop.tr_nm_hi = data.train.name;
-    if (sourceName && destinationName) templateStop.tr_route_hi = `${sourceName} से ${destinationName} तक`;
-  }
 }
 
 function buildTemplate(template, englishData, rl1Data, rl2Data, hindiData, rl1, rl2) {
@@ -586,6 +601,11 @@ function buildTemplate(template, englishData, rl1Data, rl2Data, hindiData, rl1, 
   const trainNumberText = trainNumber === null || trainNumber === undefined ? "" : String(trainNumber);
   const englishTrainName = englishData.train.name || "";
   const hindiTrainName = hindiData.train.name || "";
+  if (!hindiTrainName) throw new Error("Hindi train name is unavailable for this train.");
+  if (!hindiRoute.source || !hindiRoute.destination) {
+    throw new Error("Hindi route names are unavailable for this train.");
+  }
+  const hindiTrainRoute = `${hindiRoute.source} से ${hindiRoute.destination} तक`;
   const englishWelcomeTrain = [trainNumberText, englishTrainName].filter(Boolean).join(" ");
   const hindiWelcomeTrain = [trainNumberText, hindiTrainName].filter(Boolean).join(" ");
   const messageValues = (data, route, language) => {
@@ -632,6 +652,8 @@ function buildTemplate(template, englishData, rl1Data, rl2Data, hindiData, rl1, 
     if (sourceName && destinationName) {
       templateStop.tr_route_en = `FROM ${sourceName} TO ${destinationName}`.toUpperCase();
     }
+    templateStop.tr_nm_hi = hindiTrainName;
+    templateStop.tr_route_hi = hindiTrainRoute;
 
     templateStop.st_no = index + 1;
     const zone = stop.station?.zone ?? stop.zone;
@@ -714,8 +736,16 @@ routeForm.addEventListener("submit", async (event) => {
 
   try {
     const encodedNumber = encodeURIComponent(trainNumber);
-    const fetchTrain = (language) =>
-      requestJson(`/api/trains/${encodedNumber}?lang=${encodeURIComponent(language)}`, controller.signal);
+    const trainRequests = new Map();
+    const fetchTrain = (language) => {
+      if (!trainRequests.has(language)) {
+        trainRequests.set(
+          language,
+          requestJson(`/api/trains/${encodedNumber}?lang=${encodeURIComponent(language)}`, controller.signal),
+        );
+      }
+      return trainRequests.get(language);
+    };
     const [englishResult, rl1Result, rl2Result, template] = await Promise.all([
       fetchTrain("en"),
       fetchTrain(rl1),

@@ -2,6 +2,7 @@ const http = require("node:http");
 const fs = require("node:fs");
 const path = require("node:path");
 const dotenv = require("dotenv");
+const { enrichTrainResponse } = require("./lib/station-zones");
 
 dotenv.config();
 
@@ -47,8 +48,9 @@ async function fetchRailRadar(endpoint) {
   });
   const text = await upstream.text();
 
+  let body;
   try {
-    return { status: upstream.status, body: JSON.parse(text) };
+    body = JSON.parse(text);
   } catch {
     return {
       status: 502,
@@ -61,6 +63,7 @@ async function fetchRailRadar(endpoint) {
       },
     };
   }
+  return { status: upstream.status, body: enrichTrainResponse(body) };
 }
 
 const server = http.createServer(async (request, response) => {
