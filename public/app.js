@@ -561,7 +561,6 @@ function applyLocalizedFields(templateStop, stop, index, data, slot, language) {
   if (language === "hi") {
     if (data.train.name) templateStop.tr_nm_hi = data.train.name;
     if (sourceName && destinationName) templateStop.tr_route_hi = `${sourceName} से ${destinationName} तक`;
-    if (localizedStop?.station?.name) templateStop.st_name_hi = localizedStop.station.name;
   }
 }
 
@@ -572,6 +571,7 @@ function buildTemplate(template, englishData, rl1Data, rl2Data, hindiData, rl1, 
 
   const stops = englishData.route.filter((stop) => stop.isHalt !== false);
   if (stops.length === 0) throw new Error("No halting stations were returned for this train.");
+  const hindiStops = hindiData.route.filter((stop) => stop.isHalt !== false);
 
   const exported = JSON.parse(JSON.stringify(template));
   const originalStops = exported.routeData.st_list;
@@ -634,8 +634,16 @@ function buildTemplate(template, englishData, rl1Data, rl2Data, hindiData, rl1, 
     }
 
     templateStop.st_no = index + 1;
+    const zone = stop.station?.zone ?? stop.zone;
+    templateStop.tr_zone = typeof zone === "string" ? zone.trim() : "";
     if (stop.station?.code) templateStop.st_code = stop.station.code;
     if (stop.station?.name) templateStop.st_name_en = stop.station.name;
+    const hindiStop = localizedStopFor(stop, index, hindiStops);
+    if (!hindiStop?.station?.name) {
+      const station = stop.station?.code || stop.station?.name || `route stop ${index + 1}`;
+      throw new Error(`Hindi station name is unavailable for ${station}.`);
+    }
+    templateStop.st_name_hi = hindiStop.station.name;
     if (Number.isFinite(stop.station?.lat)) templateStop.gps_lat = stop.station.lat;
     if (Number.isFinite(stop.station?.lng)) templateStop.gps_lon = stop.station.lng;
     if (stop.distance !== null && stop.distance !== undefined && Number.isFinite(Number(stop.distance))) {
