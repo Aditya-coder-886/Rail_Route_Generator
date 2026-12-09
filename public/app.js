@@ -669,7 +669,7 @@ function buildTemplate(template, englishData, rl1Data, rl2Data, hindiData, rl1, 
     if (Number.isFinite(stop.station?.lat)) templateStop.gps_lat = stop.station.lat;
     if (Number.isFinite(stop.station?.lng)) templateStop.gps_lon = stop.station.lng;
     if (stop.distance !== null && stop.distance !== undefined && Number.isFinite(Number(stop.distance))) {
-      templateStop.dist_km = Math.round(Number(stop.distance));
+      templateStop.dist_km = Math.trunc(Number(stop.distance));
     }
 
     for (const [time, hourKey, minuteKey] of [

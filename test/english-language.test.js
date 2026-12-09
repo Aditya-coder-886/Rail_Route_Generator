@@ -54,8 +54,8 @@ globalThis.buildRouteTemplate = buildTemplate;`, context);
       destination: { name: "Destination" },
     },
     route: [
-      { sequence: 1, station: { code: "ORG", name: "Origin" } },
-      { sequence: 2, station: { code: "DST", name: "Destination" } },
+      { sequence: 1, station: { code: "ORG", name: "Origin" }, distance: 1.9 },
+      { sequence: 2, station: { code: "DST", name: "Destination" }, distance: 154.9 },
     ],
   };
   const hindiData = {
@@ -94,4 +94,6 @@ globalThis.buildRouteTemplate = buildTemplate;`, context);
     assert.equal(stop.tr_nm_hi, "एक्सप्रेस");
     assert.equal(stop.tr_route_hi, "प्रारंभ से गंतव्य तक");
   }
+  assert.equal(output.routeData.st_list[0].dist_km, 1);
+  assert.equal(output.routeData.st_list[1].dist_km, 154);
 });
