@@ -147,7 +147,7 @@ globalThis.buildRouteTemplate = buildTemplate;`, context);
   }
 });
 
-test("rl2 train fields stay blank when RailRadar only supplies English values", () => {
+test("keeps untranslated RL2 fields blank until English fallback values are localized", () => {
   const source = fs.readFileSync(appPath, "utf8");
   const context = { document: { querySelector: () => ({ addEventListener() {} }) } };
   vm.runInNewContext(`${source}
@@ -216,4 +216,101 @@ globalThis.buildRouteTemplate = buildTemplate;`, context);
   assert.equal(firstStop.tr_nm_rl2, "অসম এক্সপ্ৰেছ");
   assert.equal(firstStop.tr_route_rl2, "চৰলাপল্লী ৰ পৰা কামাখ্যালৈ");
   assert.equal(firstStop.tr_via_rl2, "আলফা, বিটা");
+});
+
+test("translates only missing or English RL2 fields and reuses duplicate source text", async () => {
+  const source = fs.readFileSync(appPath, "utf8");
+  const requests = [];
+  const context = {
+    document: { querySelector: () => ({ addEventListener() {} }) },
+    fetch: async (url, options) => {
+      const request = JSON.parse(options.body);
+      requests.push({ url, request });
+      return {
+        ok: true,
+        json: async () => ({
+          success: true,
+          translatedTexts: request.texts.map((text) => `অসমীয়া ${text}`),
+        }),
+      };
+    },
+  };
+  vm.runInNewContext(`${source}
+globalThis.translateRl2 = translateMissingRl2Values;
+globalThis.buildRouteTemplate = buildTemplate;`, context);
+
+  const englishData = {
+    train: {
+      name: "Charlapalli Kamakhya Amrit Bharat Express",
+      source: { name: "Origin" },
+      destination: { name: "Destination" },
+    },
+    route: [
+      { sequence: 1, station: { code: "ORG", name: "Origin" } },
+      { sequence: 2, station: { code: "MID", name: "Alpha" } },
+      { sequence: 3, station: { code: "MID2", name: "Beta" } },
+      { sequence: 4, station: { code: "DST", name: "Destination" } },
+    ],
+  };
+  const rl2Data = {
+    train: {
+      name: "EXPRESS",
+      source: { name: "Origin" },
+      destination: { name: "Destination" },
+    },
+    route: [
+      { sequence: 1, station: { code: "ORG", name: "Origin" } },
+      { sequence: 2, station: { code: "MID", name: "আলফা" } },
+      { sequence: 3, station: { code: "MID2", name: "Beta" } },
+      { sequence: 4, station: { code: "DST", name: null } },
+    ],
+  };
+  const hindiData = {
+    train: {
+      name: "এক্সপ্রেস",
+      source: { name: "উৎস" },
+      destination: { name: "গন্তব্য" },
+    },
+    route: [
+      { sequence: 1, station: { code: "ORG", name: "উৎস" } },
+      { sequence: 2, station: { code: "MID", name: "আলফা" } },
+      { sequence: 3, station: { code: "MID2", name: "বিটা" } },
+      { sequence: 4, station: { code: "DST", name: "গন্তব্য" } },
+    ],
+  };
+
+  const output = await context.translateRl2(englishData, rl2Data, "as", undefined);
+
+  assert.equal(requests.length, 1);
+  assert.equal(requests[0].url, "/api/translate");
+  assert.deepEqual(Array.from(requests[0].request.texts), [
+    "Charlapalli Kamakhya Amrit Bharat Express",
+    "Origin",
+    "Destination",
+    "Beta",
+  ]);
+  assert.equal(requests[0].request.targetLanguage, "as");
+  assert.equal(output.train.name, "অসমীয়া Charlapalli Kamakhya Amrit Bharat Express");
+  assert.equal(output.train.source.name, "অসমীয়া Origin");
+  assert.equal(output.train.destination.name, "অসমীয়া Destination");
+  assert.equal(output.route[0].station.name, "অসমীয়া Origin");
+  assert.equal(output.route[1].station.name, "আলফা");
+  assert.equal(output.route[2].station.name, "অসমীয়া Beta");
+  assert.equal(output.route[3].station.name, "অসমীয়া Destination");
+  assert.equal(rl2Data.train.name, "EXPRESS");
+
+  const routeTemplate = context.buildRouteTemplate(
+    { routeData: { st_list: [{}, {}, {}, {}] } },
+    englishData,
+    englishData,
+    output,
+    hindiData,
+    "en",
+    "as",
+  );
+  const firstStop = routeTemplate.routeData.st_list[0];
+  assert.equal(firstStop.tr_nm_rl2, "অসমীয়া Charlapalli Kamakhya Amrit Bharat Express");
+  assert.equal(firstStop.tr_route_rl2, "অসমীয়া Origin ৰ পৰা অসমীয়া Destinationলৈ");
+  assert.equal(firstStop.tr_via_rl2, "আলফা, অসমীয়া Beta");
+  assert.equal(firstStop.st_name_rl2, "অসমীয়া Origin");
 });

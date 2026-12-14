@@ -544,6 +544,11 @@ function localizedRouteDetails(data, fallbackData) {
   return { source, destination, via };
 }
 
+function usesOnlyLatinLetters(value) {
+  const letters = value.match(/\p{L}/gu) || [];
+  return letters.length > 0 && letters.every((letter) => /\p{Script=Latin}/u.test(letter));
+}
+
 function localizedText(value, englishValue, language) {
   const text = typeof value === "string" ? value.trim() : "";
   if (!text) return "";
@@ -551,7 +556,7 @@ function localizedText(value, englishValue, language) {
 
   const normalizedText = text.toLocaleLowerCase();
   const normalizedEnglish = typeof englishValue === "string" ? englishValue.trim().toLocaleLowerCase() : "";
-  return normalizedText === normalizedEnglish ? "" : text;
+  return normalizedText === normalizedEnglish || usesOnlyLatinLetters(text) ? "" : text;
 }
 
 function regionalRouteDetails(data, fallbackData, language) {
@@ -585,8 +590,8 @@ function apiErrorMessage(payload, status) {
   return payload?.error?.message || payload?.message || `Request failed (${status}).`;
 }
 
-async function requestJson(url, signal) {
-  const response = await fetch(url, { signal });
+async function requestJson(url, signal, options = {}) {
+  const response = await fetch(url, { ...options, signal });
   const payload = await response.json();
   if (!response.ok || payload.success === false) {
     throw new Error(apiErrorMessage(payload, response.status));
@@ -604,6 +609,66 @@ function localizedStopFor(stop, index, localizedStops) {
     if (matchBySequence) return matchBySequence;
   }
   return localizedStops[index];
+}
+
+async function translateMissingRl2Values(englishData, rl2Data, language, signal) {
+  if (language === "en") return rl2Data;
+
+  const translatedData = JSON.parse(JSON.stringify(rl2Data));
+  const englishStops = englishData.route.filter((stop) => stop.isHalt !== false);
+  const localizedStops = translatedData.route.filter((stop) => stop.isHalt !== false);
+  const candidates = [];
+  const addCandidate = (englishValue, localizedValue, assign) => {
+    if (typeof englishValue !== "string" || !englishValue.trim()) return;
+    const englishText = englishValue.trim();
+    const localizedText = typeof localizedValue === "string" ? localizedValue.trim() : "";
+    if (localizedText && localizedText.toLocaleLowerCase() !== englishText.toLocaleLowerCase()) {
+      if (!usesOnlyLatinLetters(localizedText)) return;
+    }
+    candidates.push({ text: englishText, assign });
+  };
+  const englishSource = englishData.train.source?.name || englishStops[0]?.station?.name;
+  const englishDestination = englishData.train.destination?.name
+    || englishStops[englishStops.length - 1]?.station?.name;
+
+  addCandidate(englishData.train.name, translatedData.train.name, (value) => {
+    translatedData.train.name = value;
+  });
+  if (translatedData.train.source?.name) {
+    addCandidate(englishSource, translatedData.train.source.name, (value) => {
+      translatedData.train.source.name = value;
+    });
+  }
+  if (translatedData.train.destination?.name) {
+    addCandidate(englishDestination, translatedData.train.destination.name, (value) => {
+      translatedData.train.destination.name = value;
+    });
+  }
+
+  localizedStops.forEach((stop, index) => {
+    const englishStop = localizedStopFor(stop, index, englishStops);
+    addCandidate(englishStop?.station?.name, stop.station?.name, (value) => {
+      stop.station.name = value;
+    });
+  });
+
+  const uniqueTexts = [...new Set(candidates.map(({ text }) => text))];
+  const translations = new Map();
+  for (let offset = 0; offset < uniqueTexts.length; offset += 100) {
+    const batch = uniqueTexts.slice(offset, offset + 100);
+    const result = await requestJson("/api/translate", signal, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ targetLanguage: language, texts: batch }),
+    });
+    if (!Array.isArray(result.translatedTexts) || result.translatedTexts.length !== batch.length) {
+      throw new Error("Sarvam returned an unexpected number of translations.");
+    }
+    batch.forEach((text, index) => translations.set(text, result.translatedTexts[index]));
+  }
+  candidates.forEach((candidate) => candidate.assign(translations.get(candidate.text)));
+
+  return translatedData;
 }
 
 function applyLocalizedFields(templateStop, stop, index, data, fallbackData, slot, language) {
@@ -854,7 +919,9 @@ routeForm.addEventListener("submit", async (event) => {
       throw new Error("RailRadar returned a train schedule in an unexpected format.");
     }
 
-    const exported = buildTemplate(template, englishData, rl1Data, rl2Data, hindiData, rl1, rl2);
+    showStatus("Translating missing RL2 values…");
+    const localizedRl2Data = await translateMissingRl2Values(englishData, rl2Data, rl2, controller.signal);
+    const exported = buildTemplate(template, englishData, rl1Data, localizedRl2Data, hindiData, rl1, rl2);
     downloadJson(exported, englishData.train.number || trainNumber);
     showStatus(`Route JSON generated for train ${englishData.train.number || trainNumber}.`, "success");
   } catch (error) {

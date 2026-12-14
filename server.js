@@ -3,6 +3,7 @@ const fs = require("node:fs");
 const path = require("node:path");
 const dotenv = require("dotenv");
 const { enrichTrainResponse } = require("./lib/station-zones");
+const { TranslationError, translateTexts } = require("./lib/sarvam-translate");
 
 dotenv.config();
 
@@ -23,6 +24,30 @@ function sendJson(response, status, body) {
     "Cache-Control": "no-store",
   });
   response.end(JSON.stringify(body));
+}
+
+function readJsonBody(request) {
+  return new Promise((resolve, reject) => {
+    let body = "";
+    let size = 0;
+    request.setEncoding("utf8");
+    request.on("data", (chunk) => {
+      size += Buffer.byteLength(chunk);
+      if (size > 256000) {
+        reject(new Error("Request body is too large."));
+        return;
+      }
+      body += chunk;
+    });
+    request.on("end", () => {
+      try {
+        resolve(JSON.parse(body));
+      } catch {
+        reject(new Error("Request body must be valid JSON."));
+      }
+    });
+    request.on("error", reject);
+  });
 }
 
 async function fetchRailRadar(endpoint) {
@@ -68,6 +93,49 @@ async function fetchRailRadar(endpoint) {
 
 const server = http.createServer(async (request, response) => {
   const requestUrl = new URL(request.url, `http://${request.headers.host}`);
+
+  if (requestUrl.pathname === "/api/translate") {
+    if (request.method !== "POST") {
+      sendJson(response, 405, {
+        success: false,
+        error: { code: "METHOD_NOT_ALLOWED", message: "Method not allowed." },
+      });
+      return;
+    }
+
+    let payload;
+    try {
+      payload = await readJsonBody(request);
+    } catch (error) {
+      sendJson(response, 400, {
+        success: false,
+        error: { code: "INVALID_REQUEST_BODY", message: error.message },
+      });
+      return;
+    }
+
+    try {
+      const translatedTexts = await translateTexts(
+        payload?.texts,
+        payload?.targetLanguage,
+        process.env.SARVAM_API_KEY,
+      );
+      sendJson(response, 200, { success: true, translatedTexts });
+    } catch (error) {
+      if (!(error instanceof TranslationError)) {
+        sendJson(response, 502, {
+          success: false,
+          error: { code: "SARVAM_TRANSLATION_FAILED", message: "Could not translate the requested text." },
+        });
+        return;
+      }
+      sendJson(response, error.status, {
+        success: false,
+        error: { code: error.code, message: error.message },
+      });
+    }
+    return;
+  }
 
   if (request.method !== "GET") {
     sendJson(response, 405, { success: false, error: { message: "Method not allowed." } });
