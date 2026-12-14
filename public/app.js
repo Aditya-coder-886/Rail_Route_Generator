@@ -433,7 +433,7 @@ const regionalMessageTemplates = {
 
 const regionalRouteFormats = {
   en: "FROM {source} TO {destination}",
-  as: "{source}ৰ পৰা {destination}লৈ",
+  as: "{source} ৰ পৰা {destination}লৈ",
   bn: "{source} থেকে {destination} পর্যন্ত",
   brx: "{source} निफ्राय {destination} सिम",
   doi: "{source} थमां {destination} तगर",
@@ -508,15 +508,70 @@ function formatRegionalRoute(language, source, destination) {
   ));
 }
 
-function localizedRouteDetails(data) {
+function localizedRouteDetails(data, fallbackData) {
   const routeStops = data.route.filter((stop) => stop.isHalt !== false);
   const firstStop = routeStops[0]?.station;
   const lastStop = routeStops[routeStops.length - 1]?.station;
-  const source = data.train.source?.name || firstStop?.name || data.train.source?.code || firstStop?.code || "";
-  const destination = data.train.destination?.name || lastStop?.name || data.train.destination?.code || lastStop?.code || "";
-  const via = routeStops.slice(1, -1).slice(0, 3)
-    .map((stop) => stop.station?.name || stop.station?.code)
-    .filter(Boolean);
+  const fallbackStops = fallbackData?.route?.filter((stop) => stop.isHalt !== false) || [];
+  const fallbackFirstStop = fallbackStops[0]?.station;
+  const fallbackLastStop = fallbackStops[fallbackStops.length - 1]?.station;
+  const source = data.train.source?.name
+    || firstStop?.name
+    || data.train.source?.code
+    || firstStop?.code
+    || fallbackData?.train?.source?.name
+    || fallbackFirstStop?.name
+    || fallbackData?.train?.source?.code
+    || fallbackFirstStop?.code
+    || "";
+  const destination = data.train.destination?.name
+    || lastStop?.name
+    || data.train.destination?.code
+    || lastStop?.code
+    || fallbackData?.train?.destination?.name
+    || fallbackLastStop?.name
+    || fallbackData?.train?.destination?.code
+    || fallbackLastStop?.code
+    || "";
+  const fallbackVia = fallbackStops.slice(1, -1).slice(0, 3);
+  const via = routeStops.slice(1, -1).slice(0, 3).map((stop, index) => {
+    if (stop.station?.name) return stop.station.name;
+    if (stop.station?.code) return stop.station.code;
+    const fallbackStop = fallbackVia[index]?.station;
+    return fallbackStop?.name || fallbackStop?.code || "";
+  }).filter(Boolean);
+
+  return { source, destination, via };
+}
+
+function localizedText(value, englishValue, language) {
+  const text = typeof value === "string" ? value.trim() : "";
+  if (!text) return "";
+  if (language === "en") return text;
+
+  const normalizedText = text.toLocaleLowerCase();
+  const normalizedEnglish = typeof englishValue === "string" ? englishValue.trim().toLocaleLowerCase() : "";
+  return normalizedText === normalizedEnglish ? "" : text;
+}
+
+function regionalRouteDetails(data, fallbackData, language) {
+  const routeStops = data.route.filter((stop) => stop.isHalt !== false);
+  const fallbackStops = fallbackData.route.filter((stop) => stop.isHalt !== false);
+  const source = localizedText(data.train.source?.name, fallbackData.train.source?.name, language)
+    || localizedText(routeStops[0]?.station?.name, fallbackStops[0]?.station?.name, language);
+  const destination = localizedText(
+    data.train.destination?.name,
+    fallbackData.train.destination?.name,
+    language,
+  ) || localizedText(
+    routeStops[routeStops.length - 1]?.station?.name,
+    fallbackStops[fallbackStops.length - 1]?.station?.name,
+    language,
+  );
+  const via = routeStops.slice(1, -1).slice(0, 3).map((stop, index) => {
+    const englishStop = localizedStopFor(stop, index + 1, fallbackStops);
+    return localizedText(stop.station?.name, englishStop?.station?.name, language);
+  }).filter(Boolean);
 
   return { source, destination, via };
 }
@@ -551,7 +606,7 @@ function localizedStopFor(stop, index, localizedStops) {
   return localizedStops[index];
 }
 
-function applyLocalizedFields(templateStop, stop, index, data, slot, language) {
+function applyLocalizedFields(templateStop, stop, index, data, fallbackData, slot, language) {
   const localizedStops = data.route.filter((candidate) => candidate.isHalt !== false);
   const localizedStop = localizedStopFor(stop, index, localizedStops);
   const languageSuffix = `_${slot}`;
@@ -560,14 +615,30 @@ function applyLocalizedFields(templateStop, stop, index, data, slot, language) {
   const trainNameKey = `tr_nm${languageSuffix}`;
   const trainRouteKey = `tr_route${languageSuffix}`;
   const stationNameKey = `st_name${languageSuffix}`;
-  const sourceName = data.train.source?.name || data.train.source?.code;
-  const destinationName = data.train.destination?.name || data.train.destination?.code;
+  if (slot === "rl2") {
+    const route = regionalRouteDetails(data, fallbackData, language);
+    templateStop[trainNameKey] = localizedText(data.train.name, fallbackData.train.name, language);
+    templateStop[trainRouteKey] = route.source && route.destination
+      ? formatRegionalRoute(language, route.source, route.destination)
+      : "";
+  } else {
+    const sourceName = data.train.source?.name
+      || data.train.source?.code
+      || fallbackData?.train?.source?.name
+      || fallbackData?.train?.source?.code
+      || "";
+    const destinationName = data.train.destination?.name
+      || data.train.destination?.code
+      || fallbackData?.train?.destination?.name
+      || fallbackData?.train?.destination?.code
+      || "";
 
-  if (data.train.name) templateStop[trainNameKey] = data.train.name;
-  if (sourceName && destinationName) {
-    templateStop[trainRouteKey] = formatRegionalRoute(language, sourceName, destinationName);
+    templateStop[trainNameKey] = data.train.name || templateStop.tr_nm_en || "";
+    if (sourceName && destinationName) {
+      templateStop[trainRouteKey] = formatRegionalRoute(language, sourceName, destinationName);
+    }
   }
-  if (localizedStop?.station?.name) templateStop[stationNameKey] = localizedStop.station.name;
+  templateStop[stationNameKey] = localizedStop?.station?.name || templateStop.st_name_en || "";
   templateStop[slot] = languageNames[language];
   templateStop[`f_msg2${languageSuffix}`] = boardText.thanks;
   templateStop[`f_msg3${languageSuffix}`] = boardText.alightFirst;
@@ -595,8 +666,8 @@ function buildTemplate(template, englishData, rl1Data, rl2Data, hindiData, rl1, 
   if (!welcomeMessageRl1 || !welcomeMessageRl2) throw new Error("A selected regional language is not supported.");
   const englishRoute = localizedRouteDetails(englishData);
   const hindiRoute = localizedRouteDetails(hindiData);
-  const rl1Route = localizedRouteDetails(rl1Data);
-  const rl2Route = localizedRouteDetails(rl2Data);
+  const rl1Route = localizedRouteDetails(rl1Data, englishData);
+  const rl2Route = localizedRouteDetails(rl2Data, englishData);
   const trainNumber = englishData.train.number;
   const trainNumberText = trainNumber === null || trainNumber === undefined ? "" : String(trainNumber);
   const englishTrainName = englishData.train.name || "";
@@ -608,16 +679,16 @@ function buildTemplate(template, englishData, rl1Data, rl2Data, hindiData, rl1, 
   const hindiTrainRoute = `${hindiRoute.source} से ${hindiRoute.destination} तक`;
   const englishWelcomeTrain = [trainNumberText, englishTrainName].filter(Boolean).join(" ");
   const hindiWelcomeTrain = [trainNumberText, hindiTrainName].filter(Boolean).join(" ");
-  const messageValues = (data, route, language) => {
+  const messageValues = (data, route, language, fallbackName) => {
     return {
       number: trainNumber === null || trainNumber === undefined ? "" : spellTrainNumber(trainNumber, language),
-      name: data.train.name || "",
+      name: data.train.name || fallbackName || "",
       source: route.source,
       destination: route.destination,
     };
   };
-  const rl1Messages = messageValues(rl1Data, rl1Route, rl1);
-  const rl2Messages = messageValues(rl2Data, rl2Route, rl2);
+  const rl1Messages = messageValues(rl1Data, rl1Route, rl1, englishTrainName);
+  const rl2Messages = messageValues(rl2Data, rl2Route, rl2, englishTrainName);
   exported.routeData.st_list = stops.map((_, index) =>
     JSON.parse(JSON.stringify(originalStops[index] || originalStops[originalStops.length - 1])),
   );
@@ -647,7 +718,7 @@ function buildTemplate(template, englishData, rl1Data, rl2Data, hindiData, rl1, 
     templateStop.tr_via_en = englishRoute.via.join(",").toUpperCase();
     templateStop.tr_via_hi = hindiRoute.via.length ? `${hindiRoute.via.join(", ")} होते हुए` : "";
     templateStop.tr_via_rl1 = rl1Route.via.join(", ");
-    templateStop.tr_via_rl2 = rl2Route.via.join(", ");
+    templateStop.tr_via_rl2 = regionalRouteDetails(rl2Data, englishData, rl2).via.join(", ");
     if (englishData.train.name) templateStop.tr_nm_en = englishData.train.name.toUpperCase();
     if (sourceName && destinationName) {
       templateStop.tr_route_en = `FROM ${sourceName} TO ${destinationName}`.toUpperCase();
@@ -686,8 +757,8 @@ function buildTemplate(template, englishData, rl1Data, rl2Data, hindiData, rl1, 
       }
     }
 
-    applyLocalizedFields(templateStop, stop, index, rl1Data, "rl1", rl1);
-    applyLocalizedFields(templateStop, stop, index, rl2Data, "rl2", rl2);
+    applyLocalizedFields(templateStop, stop, index, rl1Data, englishData, "rl1", rl1);
+    applyLocalizedFields(templateStop, stop, index, rl2Data, englishData, "rl2", rl2);
   });
 
   const finalStop = exported.routeData.st_list[exported.routeData.st_list.length - 1];
@@ -700,6 +771,24 @@ function buildTemplate(template, englishData, rl1Data, rl2Data, hindiData, rl1, 
   finalStop.f_msg1_en = "This is the last station of this route. This train terminates here.".toUpperCase();
   finalStop.f_msg1_rl1 = rl1LastStationMessage;
   finalStop.f_msg1_rl2 = rl2LastStationMessage;
+  for (const field of [
+    "w_msg1_hi",
+    "w_msg2_hi",
+    "w_msg3_hi",
+    "w_msg1_en",
+    "w_msg2_en",
+    "w_msg3_en",
+    "w_msg_rl1",
+    "w_msg1_rl1",
+    "w_msg2_rl1",
+    "w_msg3_rl1",
+    "w_msg_rl2",
+    "w_msg1_rl2",
+    "w_msg2_rl2",
+    "w_msg3_rl2",
+  ]) {
+    delete finalStop[field];
+  }
 
   return exported;
 }
