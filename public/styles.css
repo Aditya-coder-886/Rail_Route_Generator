@@ -242,6 +242,7 @@ button { cursor: pointer; }
 .form-status { min-height: 18px; margin: 10px 0 0; color: rgba(242, 246, 255, .82); font-size: 11px; text-align: center; }
 .form-status[data-kind="error"] { color: #ffd1c9; }
 .form-status[data-kind="success"] { color: #b6f3d4; }
+.form-status[data-kind="warning"] { color: #ffe3a3; }
 .card-rail { display: flex; align-items: center; justify-content: center; gap: 13px; margin-top: 2px; color: #d7edff; }
 .card-rail span { width: min(26%, 130px); height: 1px; background: linear-gradient(90deg, transparent, rgba(255, 255, 255, .65)); }
 .card-rail span:last-child { transform: scaleX(-1); }

@@ -508,34 +508,40 @@ function formatRegionalRoute(language, source, destination) {
   ));
 }
 
-function localizedRouteDetails(data, fallbackData) {
+function localizedRouteDetails(data, fallbackData, blankMissing = false) {
   const routeStops = data.route.filter((stop) => stop.isHalt !== false);
   const firstStop = routeStops[0]?.station;
   const lastStop = routeStops[routeStops.length - 1]?.station;
   const fallbackStops = fallbackData?.route?.filter((stop) => stop.isHalt !== false) || [];
   const fallbackFirstStop = fallbackStops[0]?.station;
   const fallbackLastStop = fallbackStops[fallbackStops.length - 1]?.station;
-  const source = data.train.source?.name
-    || firstStop?.name
-    || data.train.source?.code
-    || firstStop?.code
-    || fallbackData?.train?.source?.name
-    || fallbackFirstStop?.name
-    || fallbackData?.train?.source?.code
-    || fallbackFirstStop?.code
-    || "";
-  const destination = data.train.destination?.name
-    || lastStop?.name
-    || data.train.destination?.code
-    || lastStop?.code
-    || fallbackData?.train?.destination?.name
-    || fallbackLastStop?.name
-    || fallbackData?.train?.destination?.code
-    || fallbackLastStop?.code
-    || "";
+  const source = blankMissing
+    ? data.train.source?.name || firstStop?.name || ""
+    : data.train.source?.name
+      || firstStop?.name
+      || data.train.source?.code
+      || firstStop?.code
+      || fallbackData?.train?.source?.name
+      || fallbackFirstStop?.name
+      || fallbackData?.train?.source?.code
+      || fallbackFirstStop?.code
+      || "";
+  const destination = blankMissing
+    ? data.train.destination?.name || lastStop?.name || ""
+    : data.train.destination?.name
+      || lastStop?.name
+      || data.train.destination?.code
+      || lastStop?.code
+      || fallbackData?.train?.destination?.name
+      || fallbackLastStop?.name
+      || fallbackData?.train?.destination?.code
+      || fallbackLastStop?.code
+      || "";
   const fallbackVia = fallbackStops.slice(1, -1).slice(0, 3);
   const via = routeStops.slice(1, -1).slice(0, 3).map((stop, index) => {
-    if (stop.station?.name) return stop.station.name;
+    if (typeof stop.station?.name === "string" && (stop.station.name || blankMissing)) {
+      return stop.station.name;
+    }
     if (stop.station?.code) return stop.station.code;
     const fallbackStop = fallbackVia[index]?.station;
     return fallbackStop?.name || fallbackStop?.code || "";
@@ -612,7 +618,7 @@ function localizedStopFor(stop, index, localizedStops) {
 }
 
 async function translateMissingRl2Values(englishData, rl2Data, language, signal) {
-  if (language === "en") return rl2Data;
+  if (language === "en") return { data: rl2Data, error: "" };
 
   const translatedData = JSON.parse(JSON.stringify(rl2Data));
   const englishStops = englishData.route.filter((stop) => stop.isHalt !== false);
@@ -654,24 +660,45 @@ async function translateMissingRl2Values(englishData, rl2Data, language, signal)
 
   const uniqueTexts = [...new Set(candidates.map(({ text }) => text))];
   const translations = new Map();
+  let translationError = "";
   for (let offset = 0; offset < uniqueTexts.length; offset += 100) {
     const batch = uniqueTexts.slice(offset, offset + 100);
-    const result = await requestJson("/api/translate", signal, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ targetLanguage: language, texts: batch }),
-    });
-    if (!Array.isArray(result.translatedTexts) || result.translatedTexts.length !== batch.length) {
-      throw new Error("Sarvam returned an unexpected number of translations.");
+    if (translationError) {
+      batch.forEach((text) => translations.set(text, ""));
+      continue;
     }
-    batch.forEach((text, index) => translations.set(text, result.translatedTexts[index]));
+
+    try {
+      const result = await requestJson("/api/translate", signal, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ targetLanguage: language, texts: batch }),
+      });
+      if (!Array.isArray(result.translatedTexts) || result.translatedTexts.length !== batch.length) {
+        throw new Error("Sarvam returned an unexpected number of translations.");
+      }
+      batch.forEach((text, index) => translations.set(text, result.translatedTexts[index]));
+    } catch (error) {
+      if (error.name === "AbortError") throw error;
+      translationError = error.message || "Sarvam translation failed.";
+      batch.forEach((text) => translations.set(text, ""));
+    }
   }
   candidates.forEach((candidate) => candidate.assign(translations.get(candidate.text)));
 
-  return translatedData;
+  return { data: translatedData, error: translationError };
 }
 
-function applyLocalizedFields(templateStop, stop, index, data, fallbackData, slot, language) {
+function applyLocalizedFields(
+  templateStop,
+  stop,
+  index,
+  data,
+  fallbackData,
+  slot,
+  language,
+  rl2TranslationFailed = false,
+) {
   const localizedStops = data.route.filter((candidate) => candidate.isHalt !== false);
   const localizedStop = localizedStopFor(stop, index, localizedStops);
   const languageSuffix = `_${slot}`;
@@ -703,7 +730,9 @@ function applyLocalizedFields(templateStop, stop, index, data, fallbackData, slo
       templateStop[trainRouteKey] = formatRegionalRoute(language, sourceName, destinationName);
     }
   }
-  templateStop[stationNameKey] = localizedStop?.station?.name || templateStop.st_name_en || "";
+  templateStop[stationNameKey] = slot === "rl2" && rl2TranslationFailed
+    ? localizedText(localizedStop?.station?.name, stop.station?.name, language)
+    : localizedStop?.station?.name || templateStop.st_name_en || "";
   templateStop[slot] = languageNames[language];
   templateStop[`f_msg2${languageSuffix}`] = boardText.thanks;
   templateStop[`f_msg3${languageSuffix}`] = boardText.alightFirst;
@@ -715,7 +744,7 @@ function applyLocalizedFields(templateStop, stop, index, data, fallbackData, slo
   templateStop[`ss_eta${languageSuffix}`] = boardText.eta;
 }
 
-function buildTemplate(template, englishData, rl1Data, rl2Data, hindiData, rl1, rl2) {
+function buildTemplate(template, englishData, rl1Data, rl2Data, hindiData, rl1, rl2, rl2TranslationFailed = false) {
   if (!Array.isArray(template?.routeData?.st_list) || template.routeData.st_list.length === 0) {
     throw new Error("The route JSON template has an unexpected format.");
   }
@@ -732,7 +761,11 @@ function buildTemplate(template, englishData, rl1Data, rl2Data, hindiData, rl1, 
   const englishRoute = localizedRouteDetails(englishData);
   const hindiRoute = localizedRouteDetails(hindiData);
   const rl1Route = localizedRouteDetails(rl1Data, englishData);
-  const rl2Route = localizedRouteDetails(rl2Data, englishData);
+  const rl2Route = localizedRouteDetails(
+    rl2Data,
+    rl2TranslationFailed ? undefined : englishData,
+    rl2TranslationFailed,
+  );
   const trainNumber = englishData.train.number;
   const trainNumberText = trainNumber === null || trainNumber === undefined ? "" : String(trainNumber);
   const englishTrainName = englishData.train.name || "";
@@ -753,7 +786,12 @@ function buildTemplate(template, englishData, rl1Data, rl2Data, hindiData, rl1, 
     };
   };
   const rl1Messages = messageValues(rl1Data, rl1Route, rl1, englishTrainName);
-  const rl2Messages = messageValues(rl2Data, rl2Route, rl2, englishTrainName);
+  const rl2Messages = messageValues(
+    rl2Data,
+    rl2Route,
+    rl2,
+    rl2TranslationFailed ? "" : englishTrainName,
+  );
   exported.routeData.st_list = stops.map((_, index) =>
     JSON.parse(JSON.stringify(originalStops[index] || originalStops[originalStops.length - 1])),
   );
@@ -823,7 +861,19 @@ function buildTemplate(template, englishData, rl1Data, rl2Data, hindiData, rl1, 
     }
 
     applyLocalizedFields(templateStop, stop, index, rl1Data, englishData, "rl1", rl1);
-    applyLocalizedFields(templateStop, stop, index, rl2Data, englishData, "rl2", rl2);
+    applyLocalizedFields(
+      templateStop,
+      stop,
+      index,
+      rl2Data,
+      englishData,
+      "rl2",
+      rl2,
+      rl2TranslationFailed,
+    );
+    if (typeof templateStop.st_name_en === "string") {
+      templateStop.st_name_en = templateStop.st_name_en.toUpperCase();
+    }
   });
 
   const finalStop = exported.routeData.st_list[exported.routeData.st_list.length - 1];
@@ -920,10 +970,26 @@ routeForm.addEventListener("submit", async (event) => {
     }
 
     showStatus("Translating missing RL2 values…");
-    const localizedRl2Data = await translateMissingRl2Values(englishData, rl2Data, rl2, controller.signal);
-    const exported = buildTemplate(template, englishData, rl1Data, localizedRl2Data, hindiData, rl1, rl2);
+    const rl2Translation = await translateMissingRl2Values(englishData, rl2Data, rl2, controller.signal);
+    const exported = buildTemplate(
+      template,
+      englishData,
+      rl1Data,
+      rl2Translation.data,
+      hindiData,
+      rl1,
+      rl2,
+      Boolean(rl2Translation.error),
+    );
     downloadJson(exported, englishData.train.number || trainNumber);
-    showStatus(`Route JSON generated for train ${englishData.train.number || trainNumber}.`, "success");
+    if (rl2Translation.error) {
+      showStatus(
+        `Route JSON generated, but some RL2 fields are blank because Sarvam translation failed: ${rl2Translation.error}`,
+        "warning",
+      );
+    } else {
+      showStatus(`Route JSON generated for train ${englishData.train.number || trainNumber}.`, "success");
+    }
   } catch (error) {
     showStatus(error.message || "Could not generate the route JSON. Please try again.", "error");
   } finally {

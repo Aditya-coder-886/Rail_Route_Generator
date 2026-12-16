@@ -169,12 +169,13 @@ globalThis.buildRouteTemplate = buildTemplate;`, context);
   const englishData = makeData(["Charlapalli", "Alpha", "Beta", "Kamakhya"]);
   const hindiData = makeData(["चारलापल्ली", "अल्फा", "बीटा", "कामाख्या"]);
   const rl2Data = makeData(["चरलापल्लि", "Alpha", "Beta", null]);
+  englishData.route[1].station.name = null;
   rl2Data.train.name = "";
   const template = {
     routeData: {
       st_list: [
-        { st_name_en: "OLD ORIGIN", tr_nm_hi: "OLD", tr_route_hi: "OLD" },
-        { st_name_en: "OLD ALPHA", tr_nm_hi: "OLD", tr_route_hi: "OLD" },
+        { st_name_en: "Old Origin", tr_nm_hi: "OLD", tr_route_hi: "OLD" },
+        { st_name_en: "Old Alpha", tr_nm_hi: "OLD", tr_route_hi: "OLD" },
         { st_name_en: "OLD BETA", tr_nm_hi: "OLD", tr_route_hi: "OLD" },
         { st_name_en: "OLD DESTINATION", tr_nm_hi: "OLD", tr_route_hi: "OLD" },
       ],
@@ -191,9 +192,10 @@ globalThis.buildRouteTemplate = buildTemplate;`, context);
     "as",
   );
 
-  assert.equal(output.routeData.st_list[0].st_name_en, "Charlapalli");
+  assert.equal(output.routeData.st_list[0].st_name_en, "CHARLAPALLI");
+  assert.equal(output.routeData.st_list[1].st_name_en, "OLD ALPHA");
   assert.equal(output.routeData.st_list[0].st_name_rl2, "चरलापल्लि");
-  assert.equal(output.routeData.st_list[3].st_name_en, "Kamakhya");
+  assert.equal(output.routeData.st_list[3].st_name_en, "KAMAKHYA");
   assert.equal(output.routeData.st_list[3].st_name_rl2, "Kamakhya");
   for (const stop of output.routeData.st_list) {
     assert.equal(stop.tr_nm_rl2, "");
@@ -279,8 +281,10 @@ globalThis.buildRouteTemplate = buildTemplate;`, context);
     ],
   };
 
-  const output = await context.translateRl2(englishData, rl2Data, "as", undefined);
+  const translation = await context.translateRl2(englishData, rl2Data, "as", undefined);
+  const output = translation.data;
 
+  assert.equal(translation.error, "");
   assert.equal(requests.length, 1);
   assert.equal(requests[0].url, "/api/translate");
   assert.deepEqual(Array.from(requests[0].request.texts), [
@@ -313,4 +317,34 @@ globalThis.buildRouteTemplate = buildTemplate;`, context);
   assert.equal(firstStop.tr_route_rl2, "অসমীয়া Origin ৰ পৰা অসমীয়া Destinationলৈ");
   assert.equal(firstStop.tr_via_rl2, "আলফা, অসমীয়া Beta");
   assert.equal(firstStop.st_name_rl2, "অসমীয়া Origin");
+
+  context.fetch = async () => ({
+    ok: false,
+    status: 502,
+    json: async () => ({
+      success: false,
+      error: { message: "Sarvam translation failed (429)." },
+    }),
+  });
+  const failedTranslation = await context.translateRl2(englishData, rl2Data, "as", undefined);
+  assert.equal(failedTranslation.error, "Sarvam translation failed (429).");
+  assert.equal(failedTranslation.data.train.name, "");
+  assert.equal(failedTranslation.data.train.source.name, "");
+  assert.equal(failedTranslation.data.route[0].station.name, "");
+
+  const failedExport = context.buildRouteTemplate(
+    { routeData: { st_list: [{}, {}, {}, {}] } },
+    englishData,
+    englishData,
+    failedTranslation.data,
+    hindiData,
+    "en",
+    "as",
+    true,
+  );
+  const failedFirstStop = failedExport.routeData.st_list[0];
+  assert.equal(failedFirstStop.tr_nm_rl2, "");
+  assert.equal(failedFirstStop.tr_route_rl2, "");
+  assert.equal(failedFirstStop.tr_via_rl2, "আলফা");
+  assert.equal(failedFirstStop.st_name_rl2, "");
 });
